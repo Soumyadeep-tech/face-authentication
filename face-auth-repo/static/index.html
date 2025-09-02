@@ -1,0 +1,82 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Face Auth Prototype</title>
+  <style>
+    body { font-family: Arial, sans-serif; max-width:800px; margin:2rem auto; }
+    video, canvas { border:1px solid #ccc; border-radius:6px; }
+    input, button { padding:8px 12px; margin:6px 0; }
+  </style>
+</head>
+<body>
+  <h2>Face Authentication Prototype (Demo)</h2>
+  <p>Allow webcam access, enter a user id, then <b>Enroll</b> or <b>Authenticate</b>.</p>
+  <video id="video" width="480" height="360" autoplay playsinline></video>
+  <canvas id="canvas" width="480" height="360" style="display:none;"></canvas>
+  <div>
+    <input id="userId" placeholder="user id (like alice)" />
+    <button id="enrollBtn">Enroll</button>
+    <button id="authBtn">Authenticate</button>
+  </div>
+  <pre id="output"></pre>
+
+<script>
+const video = document.getElementById('video');
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+const output = document.getElementById('output');
+const userIdInput = document.getElementById('userId');
+
+async function setupCamera() {
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+    video.srcObject = stream;
+    await video.play();
+  } catch (e) {
+    output.textContent = 'Could not access camera: ' + e;
+  }
+}
+
+function captureDataURL() {
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  return canvas.toDataURL('image/jpeg', 0.9);
+}
+
+async function postJSON(path, body) {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body)
+  });
+  return res.json();
+}
+
+document.getElementById('enrollBtn').addEventListener('click', async () => {
+  const userId = userIdInput.value.trim();
+  if (!userId) { output.textContent = 'Enter user id'; return; }
+  const img = captureDataURL();
+  output.textContent = 'Enrolling...';
+  try {
+    const res = await postJSON('/enroll', { user_id: userId, image: img });
+    output.textContent = JSON.stringify(res, null, 2);
+  } catch (e) {
+    output.textContent = 'Error: ' + e;
+  }
+});
+
+document.getElementById('authBtn').addEventListener('click', async () => {
+  const img = captureDataURL();
+  output.textContent = 'Authenticating...';
+  try {
+    const res = await postJSON('/authenticate', { image: img });
+    output.textContent = JSON.stringify(res, null, 2);
+  } catch (e) {
+    output.textContent = 'Error: ' + e;
+  }
+});
+
+setupCamera();
+</script>
+</body>
+</html>
